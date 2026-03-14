@@ -155,7 +155,6 @@ class TestMoveSlot:
             json={"new_start_time": new_day},
         )
         assert response.status_code == 200
-        assert response.json()["is_user_set"] == 1
         assert "10:00" in response.json()["start_time"]
 
     def test_move_conflict_returns_409(self, client):

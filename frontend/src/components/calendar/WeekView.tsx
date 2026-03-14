@@ -1,22 +1,80 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { addDays, format, subDays } from 'date-fns'
+import toast from 'react-hot-toast'
 import { useScheduleStore } from '../../store/useScheduleStore'
-import { currentWeekStart, getMondayOf, toDateStr } from '../../utils/dateUtils'
+import { scheduleApi } from '../../api/schedule'
+import { currentWeekStart, minutesFromMidnight, toDateStr } from '../../utils/dateUtils'
+import type { SlotWithMeta } from '../../types'
+import TimeBlock from './TimeBlock'
 
-const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+// Grid covers 06:00–23:00 (same as DayView's TimeGrid)
+const GRID_START_MIN = 6 * 60
+const GRID_END_MIN = 23 * 60
+const GRID_SPAN_MIN = GRID_END_MIN - GRID_START_MIN
+const HOUR_LABELS = Array.from({ length: 17 }, (_, i) => i + 6)
+const GRID_HEIGHT = 680
+
+function toPct(min: number) {
+  return ((min - GRID_START_MIN) / GRID_SPAN_MIN) * 100
+}
+
+function slotPcts(slot: SlotWithMeta) {
+  const startMin = Math.max(minutesFromMidnight(slot.start_time), GRID_START_MIN)
+  const endMin = Math.min(minutesFromMidnight(slot.end_time), GRID_END_MIN)
+  const topPct = ((startMin - GRID_START_MIN) / GRID_SPAN_MIN) * 100
+  const heightPct = Math.max(((endMin - startMin) / GRID_SPAN_MIN) * 100, 0)
+  return { topPct, heightPct }
+}
 
 interface Props {
   weekStart?: string
   onDayClick?: (date: string) => void
 }
 
+function snapToIso(date: string, rawMin: number): string {
+  const snapped = Math.round(rawMin / 15) * 15
+  const clamped = Math.max(GRID_START_MIN, Math.min(GRID_END_MIN - 15, snapped))
+  const h = Math.floor(clamped / 60)
+  const m = clamped % 60
+  return `${date}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`
+}
+
 export default function WeekView({ weekStart, onDayClick }: Props) {
   const { weekSchedule, loading, fetchWeek } = useScheduleStore()
   const startStr = weekStart ?? currentWeekStart()
+  // dropLine: { colIndex, pct } — shows a line while dragging over a column
+  const [dropLine, setDropLine] = useState<{ col: number; pct: number } | null>(null)
 
   useEffect(() => {
     fetchWeek(startStr)
   }, [startStr])
+
+  function handleColumnDragOver(e: React.DragEvent<HTMLDivElement>, colIndex: number) {
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    const rect = e.currentTarget.getBoundingClientRect()
+    const rawMin = ((e.clientY - rect.top) / GRID_HEIGHT) * GRID_SPAN_MIN + GRID_START_MIN
+    const snapped = Math.round(rawMin / 15) * 15
+    setDropLine({ col: colIndex, pct: ((snapped - GRID_START_MIN) / GRID_SPAN_MIN) * 100 })
+  }
+
+  async function handleColumnDrop(e: React.DragEvent<HTMLDivElement>, dateStr: string) {
+    setDropLine(null)
+    e.preventDefault()
+    const slotId        = Number(e.dataTransfer.getData('slotId'))
+    const dragOffsetMin = Number(e.dataTransfer.getData('dragOffsetMin'))
+    const rect = e.currentTarget.getBoundingClientRect()
+    const dropMin = ((e.clientY - rect.top) / GRID_HEIGHT) * GRID_SPAN_MIN + GRID_START_MIN
+    const newStartIso = snapToIso(dateStr, dropMin - dragOffsetMin)
+    try {
+      await scheduleApi.moveSlot(slotId, newStartIso)
+      fetchWeek(startStr)
+    } catch (err) {
+      toast.error(String(err))
+    }
+  }
 
   function navigate(delta: number) {
     const base = new Date(startStr + 'T00:00:00')
@@ -25,8 +83,10 @@ export default function WeekView({ weekStart, onDayClick }: Props) {
   }
 
   if (loading && !weekSchedule) {
-    return <div className="p-4 text-gray-500">Loading...</div>
+    return <div className="p-4 text-gray-500">Loading…</div>
   }
+
+  const days = weekSchedule?.days ?? Array.from({ length: 7 }, () => null)
 
   return (
     <div className="p-4">
@@ -39,11 +99,12 @@ export default function WeekView({ weekStart, onDayClick }: Props) {
         >
           ← Prev
         </button>
-        <span className="font-semibold text-gray-700">
+        <span data-testid="week-range" className="font-semibold text-gray-700">
           {weekSchedule
             ? format(new Date(weekSchedule.week_start + 'T00:00:00'), 'MMM d')
             : startStr}{' '}
-          – {weekSchedule
+          –{' '}
+          {weekSchedule
             ? format(addDays(new Date(weekSchedule.week_start + 'T00:00:00'), 6), 'MMM d, yyyy')
             : ''}
         </span>
@@ -56,53 +117,88 @@ export default function WeekView({ weekStart, onDayClick }: Props) {
         </button>
       </div>
 
-      {/* 7-column grid */}
-      <div className="grid grid-cols-7 gap-1" data-testid="week-grid">
-        {(weekSchedule?.days ?? Array.from({ length: 7 }, () => null)).map(
-          (day, i) => {
+      {/* Time grid */}
+      <div className="flex overflow-x-auto">
+        {/* Hour label column */}
+        <div className="w-12 flex-shrink-0 relative" style={{ height: `${GRID_HEIGHT}px` }}>
+          {HOUR_LABELS.map((h) => (
+            <div
+              key={h}
+              className="absolute text-xs text-gray-400 -translate-y-2 text-right pr-1 w-full"
+              style={{ top: `${toPct(h * 60)}%` }}
+            >
+              {h === 12 ? '12pm' : h > 12 ? `${h - 12}pm` : `${h}am`}
+            </div>
+          ))}
+        </div>
+
+        {/* 7 day columns */}
+        <div className="flex flex-1 gap-px" data-testid="week-grid">
+          {days.map((day, i) => {
             const dateStr = day?.date ?? ''
-            const totalMin = day?.slots.reduce((sum, s) => {
-              const ms = new Date(s.end_time).getTime() - new Date(s.start_time).getTime()
-              return sum + ms / 60000
-            }, 0) ?? 0
 
             return (
               <div
                 key={i}
                 data-testid="week-day-column"
-                className="border border-gray-200 rounded-lg overflow-hidden cursor-pointer
+                className="flex-1 min-w-0 border border-gray-200 rounded-lg overflow-hidden cursor-pointer
                   hover:border-blue-300 transition-colors"
                 onClick={() => dateStr && onDayClick?.(dateStr)}
               >
-                {/* Header */}
-                <div className="bg-gray-50 px-2 py-1 text-center border-b border-gray-200">
+                {/* Day header */}
+                <div className="bg-gray-50 px-1 py-1 text-center border-b border-gray-200 sticky top-0 z-10">
                   <div className="text-xs font-semibold text-gray-500">{DAY_LABELS[i]}</div>
                   {dateStr && (
                     <div className="text-sm font-bold text-gray-800">
                       {format(new Date(dateStr + 'T00:00:00'), 'd')}
                     </div>
                   )}
-                  {totalMin > 0 && (
-                    <div className="text-[10px] text-gray-400">{totalMin}m</div>
-                  )}
                 </div>
 
-                {/* Slots */}
-                <div className="p-1 flex flex-col gap-0.5 min-h-16">
-                  {day?.slots.map((slot) => (
+                {/* Time grid for this day */}
+                <div
+                  className="relative border-l border-gray-100"
+                  style={{ height: `${GRID_HEIGHT}px` }}
+                  onDragOver={dateStr ? (e) => handleColumnDragOver(e, i) : undefined}
+                  onDragLeave={() => setDropLine(null)}
+                  onDrop={dateStr ? (e) => handleColumnDrop(e, dateStr) : undefined}
+                >
+                  {/* Hour lines */}
+                  {HOUR_LABELS.map((h) => (
                     <div
-                      key={slot.slot_id}
-                      className="text-[10px] px-1 py-0.5 rounded text-white truncate"
-                      style={{ backgroundColor: slot.color_hex }}
-                    >
-                      {slot.title}
-                    </div>
+                      key={h}
+                      className="absolute w-full border-t border-gray-100"
+                      style={{ top: `${toPct(h * 60)}%` }}
+                    />
                   ))}
+
+                  {/* Drop position indicator */}
+                  {dropLine?.col === i && (
+                    <div
+                      className="absolute w-full border-t-2 border-blue-400 pointer-events-none z-20"
+                      style={{ top: `${dropLine.pct}%` }}
+                    />
+                  )}
+
+                  {/* Slot cards */}
+                  {day?.slots.map((slot) => {
+                    const { topPct, heightPct } = slotPcts(slot)
+                    return (
+                      <TimeBlock
+                        key={slot.slot_id}
+                        slot={slot}
+                        topPct={topPct}
+                        heightPct={heightPct}
+                        onClick={() => {}}
+                        draggable
+                      />
+                    )
+                  })}
                 </div>
               </div>
             )
-          }
-        )}
+          })}
+        </div>
       </div>
     </div>
   )

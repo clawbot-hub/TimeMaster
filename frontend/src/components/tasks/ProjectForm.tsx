@@ -4,17 +4,27 @@ import { projectsApi } from '../../api/projects'
 import type { ProjectCreate, TimeCategory } from '../../types'
 
 interface Props {
+  projectId?: number
+  initialValues?: {
+    title?: string
+    description?: string
+    total_hours?: number
+    deadline?: string
+    daily_budget_minutes?: number
+    time_category?: TimeCategory
+  }
   onSuccess?: (projectId: number) => void
   onCancel?: () => void
 }
 
-export default function ProjectForm({ onSuccess, onCancel }: Props) {
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [totalHours, setTotalHours] = useState(10)
-  const [deadline, setDeadline] = useState('')
-  const [dailyBudget, setDailyBudget] = useState(120)
-  const [timeCategory, setTimeCategory] = useState<TimeCategory>('work')
+export default function ProjectForm({ projectId, initialValues, onSuccess, onCancel }: Props) {
+  const isEditMode = projectId !== undefined
+  const [title, setTitle] = useState(initialValues?.title ?? '')
+  const [description, setDescription] = useState(initialValues?.description ?? '')
+  const [totalHours, setTotalHours] = useState(initialValues?.total_hours ?? 10)
+  const [deadline, setDeadline] = useState(initialValues?.deadline ?? '')
+  const [dailyBudget, setDailyBudget] = useState(initialValues?.daily_budget_minutes ?? 120)
+  const [timeCategory, setTimeCategory] = useState<TimeCategory>(initialValues?.time_category ?? 'work')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -27,17 +37,30 @@ export default function ProjectForm({ onSuccess, onCancel }: Props) {
     setSubmitting(true)
     setError(null)
     try {
-      const body: ProjectCreate = {
-        title: title.trim(),
-        description: description || undefined,
-        total_hours: totalHours,
-        deadline,
-        daily_budget_minutes: dailyBudget,
-        time_category: timeCategory,
+      if (isEditMode) {
+        await projectsApi.update(projectId, {
+          title: title.trim(),
+          description: description || undefined,
+          total_hours: totalHours,
+          deadline,
+          daily_budget_minutes: dailyBudget,
+          time_category: timeCategory,
+        })
+        toast.success('Project updated')
+        onSuccess?.(projectId)
+      } else {
+        const body: ProjectCreate = {
+          title: title.trim(),
+          description: description || undefined,
+          total_hours: totalHours,
+          deadline,
+          daily_budget_minutes: dailyBudget,
+          time_category: timeCategory,
+        }
+        const res = await projectsApi.create(body)
+        toast.success('Project created and scheduled!')
+        onSuccess?.(res.data.id)
       }
-      const res = await projectsApi.create(body)
-      toast.success('Project created and scheduled!')
-      onSuccess?.(res.data.id)
     } catch (err) {
       setError(String(err))
     } finally {
@@ -47,7 +70,7 @@ export default function ProjectForm({ onSuccess, onCancel }: Props) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 max-w-md">
-      <h2 className="text-lg font-semibold">New Project</h2>
+      <h2 className="text-lg font-semibold">{isEditMode ? 'Edit Project' : 'New Project'}</h2>
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
@@ -156,7 +179,7 @@ export default function ProjectForm({ onSuccess, onCancel }: Props) {
           className="px-5 py-2 bg-blue-600 text-white rounded-md text-sm font-medium
             hover:bg-blue-700 disabled:opacity-50"
         >
-          {submitting ? 'Scheduling…' : 'Create project'}
+          {submitting ? 'Saving…' : isEditMode ? 'Save changes' : 'Create project'}
         </button>
         {onCancel && (
           <button

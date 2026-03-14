@@ -8,10 +8,9 @@ export interface SlotWithMeta {
   color_hex: string
   start_time: string
   end_time: string
-  is_user_set: 0 | 1
   is_locked: 0 | 1
   out_of_category: 0 | 1
-  status: 'scheduled' | 'completed' | 'incomplete' | 'skipped'
+  status: 'scheduled' | 'completed' | 'incomplete'
 }
 
 export interface DaySchedule {
@@ -45,7 +44,6 @@ export interface SlotDetail {
   slot_type: string
   start_time: string
   end_time: string
-  is_user_set: 0 | 1
   is_locked: 0 | 1
   out_of_category: 0 | 1
   status: string
@@ -93,7 +91,6 @@ export interface ProjectBlock {
   id: number
   start_time: string
   end_time: string
-  is_user_set: 0 | 1
   is_locked: 0 | 1
   status: string
 }

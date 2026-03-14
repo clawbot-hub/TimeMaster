@@ -3,6 +3,7 @@ import { useProjectStore } from '../../store/useProjectStore'
 
 interface Props {
   projectId: number
+  onEdit?: () => void
 }
 
 function ProgressRing({ pct }: { pct: number }) {
@@ -38,7 +39,7 @@ function ProgressRing({ pct }: { pct: number }) {
   )
 }
 
-export default function ProjectDashboard({ projectId }: Props) {
+export default function ProjectDashboard({ projectId, onEdit }: Props) {
   const { dashboard, loading, fetchDashboard } = useProjectStore()
 
   useEffect(() => {
@@ -54,8 +55,18 @@ export default function ProjectDashboard({ projectId }: Props) {
     <div className="p-4 flex flex-col gap-4">
       <div className="flex items-center gap-4">
         <ProgressRing pct={dashboard.progress_pct} />
-        <div>
-          <h2 className="text-xl font-bold text-gray-800">{dashboard.title}</h2>
+        <div className="flex-1">
+          <div className="flex items-center gap-3">
+            <h2 className="text-xl font-bold text-gray-800">{dashboard.title}</h2>
+            {onEdit && (
+              <button
+                onClick={onEdit}
+                className="px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded hover:bg-gray-200"
+              >
+                Edit
+              </button>
+            )}
+          </div>
           {!dashboard.on_track && (
             <span
               data-testid="at-risk-badge"

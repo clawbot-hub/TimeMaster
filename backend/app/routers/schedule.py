@@ -44,7 +44,6 @@ def _slot_to_meta(slot: ScheduledSlot, db: Session) -> SlotWithMeta:
         color_hex=color,
         start_time=slot.start_time,
         end_time=slot.end_time,
-        is_user_set=slot.is_user_set,
         is_locked=slot.is_locked,
         out_of_category=slot.out_of_category,
         status=slot.status,
@@ -146,7 +145,6 @@ def move_slot(slot_id: int, body: MoveRequest, db: Session = Depends(get_db)):
 
     slot.start_time = new_start.isoformat()
     slot.end_time = new_end.isoformat()
-    slot.is_user_set = 1  # Moving a slot makes it user-set
     db.commit()
     db.refresh(slot)
     return _slot_to_meta(slot, db)
@@ -161,13 +159,3 @@ def trigger_reschedule(
     result = reschedule_all(target, db)
     return RescheduleResult(**result)
 
-
-@router.post("/slots/{slot_id}/skip", response_model=SlotWithMeta)
-def skip_slot(slot_id: int, db: Session = Depends(get_db)):
-    slot = db.get(ScheduledSlot, slot_id)
-    if not slot:
-        raise HTTPException(status_code=404, detail="Slot not found")
-    slot.status = "skipped"
-    db.commit()
-    db.refresh(slot)
-    return _slot_to_meta(slot, db)

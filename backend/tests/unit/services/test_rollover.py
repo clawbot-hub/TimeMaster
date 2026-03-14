@@ -28,7 +28,7 @@ def _make_slot(db, task: Task, start: datetime, end: datetime, slot_type="task")
         ref_id=task.id,
         start_time=start.isoformat(),
         end_time=end.isoformat(),
-        is_user_set=1,
+        
         is_locked=0,
         out_of_category=0,
         status="incomplete",
@@ -172,7 +172,7 @@ class TestRolloverProjectBlock:
             ref_id=project.id,
             start_time=datetime(yesterday.year, yesterday.month, yesterday.day, 9, 0).isoformat(),
             end_time=datetime(yesterday.year, yesterday.month, yesterday.day, 10, 0).isoformat(),
-            is_user_set=0,
+            
             is_locked=0,
             out_of_category=0,
             status="incomplete",
@@ -205,7 +205,7 @@ class TestRolloverProjectBlock:
             ref_id=project.id,
             start_time=datetime(yesterday.year, yesterday.month, yesterday.day, 9, 0).isoformat(),
             end_time=datetime(yesterday.year, yesterday.month, yesterday.day, 10, 0).isoformat(),
-            is_user_set=0,
+            
             is_locked=0,
             out_of_category=0,
             status="incomplete",

@@ -115,7 +115,6 @@ class TestScheduledSlotModel:
 
     def test_create_slot_defaults(self, db):
         slot = self._make_slot(db)
-        assert slot.is_user_set == 0
         assert slot.is_locked == 0
         assert slot.out_of_category == 0
         assert slot.status == "scheduled"

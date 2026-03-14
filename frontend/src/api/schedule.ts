@@ -27,9 +27,6 @@ export const scheduleApi = {
       new_start_time: newStartTime,
     }),
 
-  skipSlot: (slotId: number) =>
-    client.post<SlotWithMeta>(`/schedule/slots/${slotId}/skip`),
-
   reschedule: (fromDate?: string) =>
     client.post<RescheduleResult>('/schedule/reschedule', null, {
       params: fromDate ? { from_date: fromDate } : {},

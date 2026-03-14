@@ -13,7 +13,6 @@ interface ScheduleState {
   lockSlot: (slotId: number) => Promise<void>
   unlockSlot: (slotId: number) => Promise<void>
   moveSlot: (slotId: number, newStartTime: string) => Promise<SlotWithMeta>
-  skipSlot: (slotId: number) => Promise<void>
   reschedule: (fromDate?: string) => Promise<RescheduleResult>
 }
 
@@ -62,12 +61,6 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
     const { daySchedule } = get()
     if (daySchedule) await get().fetchDay(daySchedule.date)
     return res.data
-  },
-
-  skipSlot: async (slotId) => {
-    await scheduleApi.skipSlot(slotId)
-    const { daySchedule } = get()
-    if (daySchedule) await get().fetchDay(daySchedule.date)
   },
 
   reschedule: async (fromDate) => {

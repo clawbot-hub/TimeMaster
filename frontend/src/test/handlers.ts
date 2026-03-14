@@ -15,7 +15,6 @@ export const mockDaySchedule = {
       color_hex: '#4A90E2',
       start_time: '2026-03-14T10:00:00',
       end_time: '2026-03-14T10:30:00',
-      is_user_set: 1,
       is_locked: 0,
       out_of_category: 0,
       status: 'scheduled',
@@ -44,7 +43,6 @@ export const mockProject = {
   logged_minutes: 0,
   reminder_minutes: 15,
   scheduled_blocks: [
-    { id: 10, start_time: '2026-03-15T09:00:00', end_time: '2026-03-15T11:00:00', is_user_set: 0, is_locked: 0, status: 'scheduled' },
   ],
 }
 
@@ -85,9 +83,6 @@ export const handlers = [
   http.delete(`${BASE}/schedule/slots/:id/lock`, ({ params }) =>
     HttpResponse.json({ slot_id: Number(params.id), is_locked: 0 })
   ),
-  http.post(`${BASE}/schedule/slots/:id/skip`, () =>
-    HttpResponse.json({ ...mockDaySchedule.slots[0], status: 'skipped' })
-  ),
   http.patch(`${BASE}/schedule/slots/:id/move`, () =>
     HttpResponse.json({ ...mockDaySchedule.slots[0], start_time: '2026-03-15T14:00:00' })
   ),
@@ -111,7 +106,6 @@ export const handlers = [
           slot_type: body.item_type,
           start_time: '2026-03-15T10:00:00',
           end_time: '2026-03-15T10:30:00',
-          is_user_set: 1,
           is_locked: 0,
           out_of_category: 0,
           status: 'scheduled',

@@ -18,10 +18,9 @@ class ScheduledSlot(Base):
             name="ck_slots_slot_type",
         ),
         CheckConstraint(
-            "status IN ('scheduled', 'completed', 'incomplete', 'skipped')",
+            "status IN ('scheduled', 'completed', 'incomplete')",
             name="ck_slots_status",
         ),
-        CheckConstraint("is_user_set IN (0, 1)", name="ck_slots_is_user_set"),
         CheckConstraint("is_locked IN (0, 1)", name="ck_slots_is_locked"),
         CheckConstraint("out_of_category IN (0, 1)", name="ck_slots_out_of_category"),
         Index("idx_slots_ref", "slot_type", "ref_id"),
@@ -33,7 +32,6 @@ class ScheduledSlot(Base):
     ref_id: Mapped[int] = mapped_column(Integer, nullable=False)
     start_time: Mapped[str] = mapped_column(String(50), nullable=False)
     end_time: Mapped[str] = mapped_column(String(50), nullable=False)
-    is_user_set: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_locked: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     out_of_category: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     status: Mapped[str] = mapped_column(String(15), nullable=False, default="scheduled")

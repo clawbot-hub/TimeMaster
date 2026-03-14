@@ -23,11 +23,6 @@ describe('scheduleApi', () => {
     expect(res.data.is_locked).toBe(0)
   })
 
-  it('skipSlot returns status=skipped', async () => {
-    const res = await scheduleApi.skipSlot(1)
-    expect(res.data.status).toBe('skipped')
-  })
-
   it('reschedule returns rescheduled_count', async () => {
     const res = await scheduleApi.reschedule()
     expect(res.data.rescheduled_count).toBeDefined()

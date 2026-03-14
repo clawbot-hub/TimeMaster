@@ -13,7 +13,6 @@ class SlotWithMeta(BaseModel):
     color_hex: str
     start_time: str
     end_time: str
-    is_user_set: int
     is_locked: int
     out_of_category: int
     status: str

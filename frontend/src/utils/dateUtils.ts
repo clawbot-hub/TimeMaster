@@ -27,9 +27,9 @@ export function isoToDayLabel(iso: string): string {
   return format(new Date(iso), 'EEE, MMM d')
 }
 
-/** Return the Monday of the week containing `d` */
+/** Return the Sunday of the week containing `d` */
 export function getMondayOf(d: Date): Date {
-  return startOfWeek(d, { weekStartsOn: 1 })
+  return startOfWeek(d, { weekStartsOn: 0 })
 }
 
 /** Return 7 dates starting from `weekStart` */

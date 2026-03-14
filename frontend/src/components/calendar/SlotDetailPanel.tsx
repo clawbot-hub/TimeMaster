@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useScheduleStore } from '../../store/useScheduleStore'
+import { tasksApi } from '../../api/tasks'
 import type { SlotWithMeta } from '../../types'
 import { isoToTimeStr } from '../../utils/dateUtils'
 
@@ -8,11 +9,26 @@ interface Props {
   slot: SlotWithMeta
   onClose: () => void
   onAction: () => void
+  onEdit?: (slot: SlotWithMeta) => void
 }
 
-export default function SlotDetailPanel({ slot, onClose, onAction }: Props) {
-  const { lockSlot, unlockSlot, skipSlot } = useScheduleStore()
+export default function SlotDetailPanel({ slot, onClose, onAction, onEdit }: Props) {
+  const { lockSlot, unlockSlot } = useScheduleStore()
   const [busy, setBusy] = useState(false)
+
+  async function handleDelete() {
+    if (!confirm(`Delete "${slot.title}"?`)) return
+    setBusy(true)
+    try {
+      await tasksApi.delete(slot.ref_id)
+      toast.success('Task deleted')
+      onAction()
+    } catch (e) {
+      toast.error(String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function handleLock() {
     setBusy(true)
@@ -24,19 +40,6 @@ export default function SlotDetailPanel({ slot, onClose, onAction }: Props) {
         await lockSlot(slot.slot_id)
         toast.success('Slot locked')
       }
-      onAction()
-    } catch (e) {
-      toast.error(String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleSkip() {
-    setBusy(true)
-    try {
-      await skipSlot(slot.slot_id)
-      toast.success('Slot skipped')
       onAction()
     } catch (e) {
       toast.error(String(e))
@@ -68,6 +71,15 @@ export default function SlotDetailPanel({ slot, onClose, onAction }: Props) {
       </div>
 
       <div className="flex flex-col gap-2 mt-2">
+        {(slot.slot_type === 'task' || slot.slot_type === 'event') && onEdit && (
+          <button
+            data-testid="edit-button"
+            onClick={() => onEdit(slot)}
+            className="px-3 py-1.5 rounded text-sm bg-gray-50 text-gray-700 hover:bg-gray-100"
+          >
+            Edit
+          </button>
+        )}
         <button
           data-testid="lock-button"
           onClick={handleLock}
@@ -76,14 +88,14 @@ export default function SlotDetailPanel({ slot, onClose, onAction }: Props) {
         >
           {slot.is_locked ? 'Unlock' : 'Lock'}
         </button>
-        {slot.status === 'scheduled' && (
+        {(slot.slot_type === 'task' || slot.slot_type === 'event') && (
           <button
-            data-testid="skip-button"
-            onClick={handleSkip}
+            data-testid="delete-button"
+            onClick={handleDelete}
             disabled={busy}
-            className="px-3 py-1.5 rounded text-sm bg-yellow-50 text-yellow-700 hover:bg-yellow-100 disabled:opacity-50"
+            className="px-3 py-1.5 rounded text-sm bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
           >
-            Skip
+            Delete
           </button>
         )}
       </div>

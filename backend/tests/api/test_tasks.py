@@ -65,7 +65,6 @@ class TestCreateTask:
         data = response.json()
         assert data["title"] == "Buy groceries"
         assert data["slot"] is not None
-        assert data["slot"]["is_user_set"] == 1
         assert data["slot"]["out_of_category"] == 0
 
     def test_create_task_auto_assign(self, client):
@@ -79,7 +78,7 @@ class TestCreateTask:
         assert response.status_code == 201
         data = response.json()
         assert data["slot"] is not None
-        assert data["slot"]["is_user_set"] == 0
+        assert data["slot"]["is_locked"] == 0
 
     def test_create_event(self, client):
         seed_personal_week(client)

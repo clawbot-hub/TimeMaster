@@ -43,7 +43,6 @@ class TestCreateProject:
         seed_work_week(client)
         data = make_project(client).json()
         for block in data["scheduled_blocks"]:
-            assert block["is_user_set"] == 0
             assert block["is_locked"] == 0
 
     def test_total_block_time_matches_hours(self, client):

@@ -121,12 +121,12 @@ class TestComputeFreeWindows:
         while day.weekday() != 1:  # Tuesday
             day += timedelta(days=1)
 
-        # Add an immovable slot 10:00–11:00
+        # Add a locked slot 10:00–11:00 (only locked slots are immovable now)
         slot = ScheduledSlot(
             slot_type="task", ref_id=1,
             start_time=dt_on_day(day, 10),
             end_time=dt_on_day(day, 11),
-            is_user_set=1,
+            is_locked=1,
         )
         db.add(slot)
         db.commit()
@@ -169,7 +169,7 @@ class TestComputeFreeWindows:
             slot_type="task", ref_id=1,
             start_time=dt_on_day(day, 9),
             end_time=dt_on_day(day, 10),
-            is_user_set=0,
+            
             is_locked=1,
         )
         db.add(slot)
@@ -213,7 +213,7 @@ class TestHasConflict:
             slot_type="task", ref_id=1,
             start_time=dt_on_day(day, start_h),
             end_time=dt_on_day(day, end_h),
-            is_user_set=1,
+            
         )
         db.add(slot)
         db.commit()
@@ -292,7 +292,6 @@ class TestAssignSlot:
             db=db,
             preferred_start=preferred,
         )
-        assert slot.is_user_set == 1
         assert slot.out_of_category == 0
         assert "10:00" in slot.start_time
 
@@ -311,7 +310,6 @@ class TestAssignSlot:
             db=db,
             search_from=day,
         )
-        assert slot.is_user_set == 0
         assert slot.status == "scheduled"
 
     def test_assign_conflict_raises(self, db):
@@ -344,7 +342,6 @@ class TestAssignSlot:
 
         slot = assign_slot(ref_id=task.id, slot_type="task", duration_minutes=30,
                            time_category="work", db=db, preferred_start=preferred)
-        assert slot.is_user_set == 1
         assert slot.out_of_category == 1
 
     def test_no_available_slot_raises(self, db):
@@ -381,7 +378,6 @@ class TestScheduleProjectBlocks:
         project = make_project(db, total_hours=2.0, deadline_days=3, daily_budget_minutes=60)
         blocks = schedule_project_blocks(project, db)
         for block in blocks:
-            assert block.is_user_set == 0
             assert block.is_locked == 0
 
     def test_at_risk_set_when_deadline_too_tight(self, db):
@@ -472,18 +468,20 @@ class TestRescheduleAll:
         # Task still has exactly one slot scheduled
         assert len(remaining) == 1
 
-    def test_reschedule_preserves_user_set_slots(self, db):
+    def test_reschedule_preserves_locked_slots(self, db):
         seed_all_week_work(db)
         task = make_task(db)
         day = today()
         while day.weekday() not in (0, 1, 2, 3, 4):
             day += timedelta(days=1)
 
-        # User-placed slot (is_user_set=1)
+        # Locked slot should never be rescheduled
         slot = assign_slot(ref_id=task.id, slot_type="task", duration_minutes=30,
                            time_category="work", db=db, preferred_start=dt_on_day(day, 10) + "Z")
-        user_slot_id = slot.id
+        slot.is_locked = 1
+        db.commit()
+        locked_slot_id = slot.id
 
         reschedule_all(day, db)
-        # User-set slot should still exist
-        assert db.get(ScheduledSlot, user_slot_id) is not None
+        # Locked slot should still exist
+        assert db.get(ScheduledSlot, locked_slot_id) is not None

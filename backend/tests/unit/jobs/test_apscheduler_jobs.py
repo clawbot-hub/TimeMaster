@@ -33,7 +33,7 @@ def _make_slot(db, task: Task, start: datetime, end: datetime, status="scheduled
         ref_id=task.id,
         start_time=start.isoformat(),
         end_time=end.isoformat(),
-        is_user_set=0,
+        
         is_locked=0,
         out_of_category=0,
         status=status,

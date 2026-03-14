@@ -4,21 +4,31 @@ import { tasksApi } from '../../api/tasks'
 import type { TaskCreate, TimeCategory } from '../../types'
 
 interface Props {
+  taskId?: number            // if set → edit mode
+  initialValues?: {
+    title?: string
+    item_type?: 'task' | 'event'
+    time_category?: TimeCategory
+    duration_minutes?: number
+    description?: string
+  }
   onSuccess?: (taskId: number, slotDate: string) => void
   onCancel?: () => void
 }
 
 const DEFAULT_DURATION = 30
 
-export default function TaskForm({ onSuccess, onCancel }: Props) {
-  const [title, setTitle] = useState('')
-  const [itemType, setItemType] = useState<'task' | 'event'>('task')
-  const [timeCategory, setTimeCategory] = useState<TimeCategory>('work')
-  const [duration, setDuration] = useState(DEFAULT_DURATION)
+export default function TaskForm({ taskId, initialValues, onSuccess, onCancel }: Props) {
+  const [title, setTitle] = useState(initialValues?.title ?? '')
+  const [itemType, setItemType] = useState<'task' | 'event'>(initialValues?.item_type ?? 'task')
+  const [timeCategory, setTimeCategory] = useState<TimeCategory>(initialValues?.time_category ?? 'work')
+  const [duration, setDuration] = useState(initialValues?.duration_minutes ?? DEFAULT_DURATION)
   const [preferredStart, setPreferredStart] = useState('')
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState(initialValues?.description ?? '')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const isEditMode = taskId !== undefined
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -34,17 +44,28 @@ export default function TaskForm({ onSuccess, onCancel }: Props) {
     setSubmitting(true)
     setError(null)
     try {
-      const body: TaskCreate = {
-        item_type: itemType,
-        title: title.trim(),
-        duration_minutes: duration,
-        time_category: timeCategory,
-        description: description || undefined,
-        preferred_start: preferredStart ? new Date(preferredStart).toISOString() : undefined,
+      if (isEditMode) {
+        await tasksApi.update(taskId, {
+          title: title.trim(),
+          duration_minutes: duration,
+          time_category: timeCategory,
+          description: description || undefined,
+        })
+        toast.success('Task updated')
+        onSuccess?.(taskId, '')
+      } else {
+        const body: TaskCreate = {
+          item_type: itemType,
+          title: title.trim(),
+          duration_minutes: duration,
+          time_category: timeCategory,
+          description: description || undefined,
+          preferred_start: preferredStart ? new Date(preferredStart).toISOString() : undefined,
+        }
+        const res = await tasksApi.create(body)
+        toast.success(`${itemType === 'task' ? 'Task' : 'Event'} scheduled!`)
+        onSuccess?.(res.data.id, res.data.slot?.start_time?.slice(0, 10) ?? '')
       }
-      const res = await tasksApi.create(body)
-      toast.success(`${itemType === 'task' ? 'Task' : 'Event'} scheduled!`)
-      onSuccess?.(res.data.id, res.data.slot?.start_time?.slice(0, 10) ?? '')
     } catch (err) {
       setError(String(err))
     } finally {
@@ -54,25 +75,29 @@ export default function TaskForm({ onSuccess, onCancel }: Props) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 max-w-md">
-      <h2 className="text-lg font-semibold">New Task / Event</h2>
+      <h2 className="text-lg font-semibold">
+        {isEditMode ? 'Edit Task' : 'New Task / Event'}
+      </h2>
 
-      {/* Type selector */}
-      <div className="flex gap-2">
-        {(['task', 'event'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            data-testid={`item-type-${t}`}
-            onClick={() => setItemType(t)}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors
-              ${itemType === t
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400'}`}
-          >
-            {t.charAt(0).toUpperCase() + t.slice(1)}
-          </button>
-        ))}
-      </div>
+      {/* Type selector — only shown in create mode */}
+      {!isEditMode && (
+        <div className="flex gap-2">
+          {(['task', 'event'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              data-testid={`item-type-${t}`}
+              onClick={() => setItemType(t)}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors
+                ${itemType === t
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400'}`}
+            >
+              {t.charAt(0).toUpperCase() + t.slice(1)}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Title */}
       <div>
@@ -127,20 +152,22 @@ export default function TaskForm({ onSuccess, onCancel }: Props) {
         />
       </div>
 
-      {/* Preferred start (optional) */}
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          Preferred start (optional)
-        </label>
-        <input
-          data-testid="preferred-start-input"
-          type="datetime-local"
-          value={preferredStart}
-          onChange={(e) => setPreferredStart(e.target.value)}
-          className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none
-            focus:ring-2 focus:ring-blue-500"
-        />
-      </div>
+      {/* Preferred start — only in create mode */}
+      {!isEditMode && (
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Preferred start (optional)
+          </label>
+          <input
+            data-testid="preferred-start-input"
+            type="datetime-local"
+            value={preferredStart}
+            onChange={(e) => setPreferredStart(e.target.value)}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none
+              focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+      )}
 
       {/* Description */}
       <div>
@@ -170,7 +197,7 @@ export default function TaskForm({ onSuccess, onCancel }: Props) {
           className="px-5 py-2 bg-blue-600 text-white rounded-md text-sm font-medium
             hover:bg-blue-700 disabled:opacity-50"
         >
-          {submitting ? 'Scheduling…' : 'Add to schedule'}
+          {submitting ? 'Saving…' : isEditMode ? 'Save changes' : 'Add to schedule'}
         </button>
         {onCancel && (
           <button

@@ -4,7 +4,7 @@ Core scheduling engine for TimeMaster.
 Key concepts:
 - Window: a (start, end) datetime pair representing a free time block
 - time_category: 'work' or 'personal' — tasks only land in matching windows
-- Slot priority: is_user_set=1 > is_locked=1 > auto-assigned (reschedulable)
+- Slot priority: is_locked=1 (immovable) > unlocked (always reschedulable)
 """
 from __future__ import annotations
 
@@ -80,14 +80,14 @@ def compute_free_windows(
     Algorithm:
     1. Load AvailabilityBlock records for this day matching window_type=time_category
     2. If none found, use built-in defaults
-    3. Subtract all immovable slots (is_user_set=1 OR is_locked=1, status='scheduled')
+    3. Subtract all locked slots (is_locked=1, status='scheduled')
     4. Return remaining free windows with duration >= 1 minute
     """
     avail_windows = _get_availability_windows(day, time_category, db)
     if not avail_windows:
         return []
 
-    immovable = _get_immovable_slots_for_day(day, db)
+    immovable = _get_locked_slots_for_day(day, db)
     free: list[Window] = []
 
     for avail in avail_windows:
@@ -145,14 +145,14 @@ def _get_availability_windows(day: date, time_category: str, db: Session) -> lis
     )]
 
 
-def _get_immovable_slots_for_day(day: date, db: Session) -> list[Window]:
-    """Return windows for all immovable (user-set or locked) slots on a given day."""
+def _get_locked_slots_for_day(day: date, db: Session) -> list[Window]:
+    """Return windows for all locked slots on a given day."""
     day_str = day.isoformat()
     slots = (
         db.query(ScheduledSlot)
         .filter(
             ScheduledSlot.status == "scheduled",
-            (ScheduledSlot.is_user_set == 1) | (ScheduledSlot.is_locked == 1),
+            ScheduledSlot.is_locked == 1,
         )
         .all()
     )
@@ -221,12 +221,12 @@ def assign_slot(
     If preferred_start is given:
     - Check for conflict → raise ConflictError if blocked
     - Check if it falls outside matching time windows → mark out_of_category=1
-    - Create is_user_set=1 slot
+    - Create slot (unlocked; can be rescheduled unless explicitly locked later)
 
     If preferred_start is None:
     - Scan free windows of matching time_category from search_from (default: today)
     - Expand search up to 28 days
-    - Create is_user_set=0 slot
+    - Create unlocked slot
     """
     if preferred_start is not None:
         start_dt = _parse_dt(preferred_start).replace(tzinfo=None)
@@ -246,7 +246,6 @@ def assign_slot(
             ref_id=ref_id,
             start_time=start_dt.isoformat(),
             end_time=end_dt.isoformat(),
-            is_user_set=1,
             is_locked=0,
             out_of_category=0 if in_window else 1,
         )
@@ -271,7 +270,6 @@ def assign_slot(
                         ref_id=ref_id,
                         start_time=start_dt.isoformat(),
                         end_time=end_dt.isoformat(),
-                        is_user_set=0,
                         is_locked=0,
                         out_of_category=0,
                     )
@@ -354,7 +352,6 @@ def schedule_project_blocks(project, db: Session) -> list[ScheduledSlot]:  # typ
                 ref_id=project.id,
                 start_time=start_dt.isoformat(),
                 end_time=end_dt.isoformat(),
-                is_user_set=0,
                 is_locked=0,
                 out_of_category=0,
             )
@@ -386,7 +383,6 @@ def _delete_reschedulable_project_blocks(project_id: int, from_date: date, db: S
         .filter(
             ScheduledSlot.slot_type == "project_block",
             ScheduledSlot.ref_id == project_id,
-            ScheduledSlot.is_user_set == 0,
             ScheduledSlot.is_locked == 0,
             ScheduledSlot.status == "scheduled",
             ScheduledSlot.start_time >= from_str,
@@ -421,7 +417,6 @@ def reschedule_all(from_date: date, db: Session) -> dict:
         db.query(ScheduledSlot)
         .filter(
             ScheduledSlot.slot_type.in_(["task", "event"]),
-            ScheduledSlot.is_user_set == 0,
             ScheduledSlot.is_locked == 0,
             ScheduledSlot.status == "scheduled",
             ScheduledSlot.start_time >= from_str,
@@ -450,7 +445,6 @@ def reschedule_all(from_date: date, db: Session) -> dict:
         db.query(ScheduledSlot.ref_id)
         .filter(
             ScheduledSlot.slot_type == "project_block",
-            ScheduledSlot.is_user_set == 0,
             ScheduledSlot.is_locked == 0,
             ScheduledSlot.status == "scheduled",
             ScheduledSlot.start_time >= from_str,
