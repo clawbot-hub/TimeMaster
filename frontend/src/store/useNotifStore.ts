@@ -22,7 +22,7 @@ export const useNotifStore = create<NotifState>((set) => ({
       const reg = await navigator.serviceWorker.ready
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: _urlBase64ToUint8Array(data.public_key),
+        applicationServerKey: _urlBase64ToUint8Array(data.public_key).buffer as ArrayBuffer,
       })
       const json = sub.toJSON()
       await notificationsApi.subscribe({
