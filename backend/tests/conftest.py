@@ -16,12 +16,14 @@ def engine():
     Base.metadata.create_all(_engine)
     yield _engine
     Base.metadata.drop_all(_engine)
+    _engine.dispose()
 
 
 @pytest.fixture(scope="function")
 def db(engine):
-    with Session(engine) as session:
-        yield session
+    session = Session(engine)
+    yield session
+    session.close()
 
 
 @pytest.fixture(scope="function")
