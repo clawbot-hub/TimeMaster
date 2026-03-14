@@ -2,16 +2,20 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
+import app.models  # noqa: F401 — registers all models on Base.metadata
 from app.database import Base, get_db
 from app.main import app
 
 
 @pytest.fixture(scope="function")
 def engine():
+    # StaticPool ensures all connections share the same in-memory SQLite DB
     _engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
     )
     Base.metadata.create_all(_engine)
     yield _engine
