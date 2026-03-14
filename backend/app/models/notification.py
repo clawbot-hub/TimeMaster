@@ -33,7 +33,7 @@ class NotificationLog(Base):
     __tablename__ = "notification_logs"
     __table_args__ = (
         CheckConstraint(
-            "notification_type IN ('reminder', 'end_prompt', 'rollover')",
+            "notification_type IN ('reminder', 'end_prompt', 'rollover', 'test')",
             name="ck_notif_log_type",
         ),
         CheckConstraint(

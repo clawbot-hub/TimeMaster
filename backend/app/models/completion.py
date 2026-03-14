@@ -17,6 +17,7 @@ class CompletionRecord(Base):
             "status IN ('completed', 'incomplete', 'partial')",
             name="ck_completions_status",
         ),
+        
         CheckConstraint(
             "progress_pct IS NULL OR (progress_pct >= 0 AND progress_pct <= 100)",
             name="ck_completions_progress_range",

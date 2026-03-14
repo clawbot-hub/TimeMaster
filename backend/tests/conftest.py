@@ -1,8 +1,14 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
+
+# Set fake VAPID keys before importing app modules so Settings loads them
+os.environ.setdefault("VAPID_PUBLIC_KEY", "BFakePublicKeyForTesting1234567890ABCDEF==")
+os.environ.setdefault("VAPID_PRIVATE_KEY", "FakePrivateKeyForTesting1234567890ABCDEF==")
 
 import app.models  # noqa: F401 — registers all models on Base.metadata
 from app.database import Base, get_db
