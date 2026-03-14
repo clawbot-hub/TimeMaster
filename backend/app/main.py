@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import availability, tasks
+from app.routers import availability, tasks, projects
 
 
 @asynccontextmanager
@@ -31,6 +31,7 @@ app.add_middleware(
 
 app.include_router(availability.router)
 app.include_router(tasks.router)
+app.include_router(projects.router)
 
 
 @app.get("/health")
