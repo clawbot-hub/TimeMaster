@@ -21,9 +21,8 @@ const DEFAULT_DURATION = 30
 export default function TaskForm({ taskId, initialValues, onSuccess, onCancel }: Props) {
   const [title, setTitle] = useState(initialValues?.title ?? '')
   const [itemType, setItemType] = useState<'task' | 'event'>(initialValues?.item_type ?? 'task')
-  const [timeCategory, setTimeCategory] = useState<TimeCategory>(initialValues?.time_category ?? 'work')
+  const [timeCategory, setTimeCategory] = useState<TimeCategory>(initialValues?.time_category ?? 'personal')
   const [duration, setDuration] = useState(initialValues?.duration_minutes ?? DEFAULT_DURATION)
-  const [preferredStart, setPreferredStart] = useState('')
   const [description, setDescription] = useState(initialValues?.description ?? '')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,13 +53,20 @@ export default function TaskForm({ taskId, initialValues, onSuccess, onCancel }:
         toast.success('Task updated')
         onSuccess?.(taskId, '')
       } else {
+        // Default to the next whole hour, formatted as local time
+        // (toISOString() gives UTC which the backend misinterprets as local)
+        const nextHour = new Date()
+        nextHour.setMinutes(0, 0, 0)
+        nextHour.setHours(nextHour.getHours() + 1)
+        const pad = (n: number) => String(n).padStart(2, '0')
+        const localIso = `${nextHour.getFullYear()}-${pad(nextHour.getMonth() + 1)}-${pad(nextHour.getDate())}T${pad(nextHour.getHours())}:${pad(nextHour.getMinutes())}:00`
         const body: TaskCreate = {
           item_type: itemType,
           title: title.trim(),
           duration_minutes: duration,
           time_category: timeCategory,
           description: description || undefined,
-          preferred_start: preferredStart ? new Date(preferredStart).toISOString() : undefined,
+          preferred_start: localIso,
         }
         const res = await tasksApi.create(body)
         toast.success(`${itemType === 'task' ? 'Task' : 'Event'} scheduled!`)
@@ -151,23 +157,6 @@ export default function TaskForm({ taskId, initialValues, onSuccess, onCancel }:
             focus:ring-2 focus:ring-blue-500"
         />
       </div>
-
-      {/* Preferred start — only in create mode */}
-      {!isEditMode && (
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Preferred start (optional)
-          </label>
-          <input
-            data-testid="preferred-start-input"
-            type="datetime-local"
-            value={preferredStart}
-            onChange={(e) => setPreferredStart(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none
-              focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-      )}
 
       {/* Description */}
       <div>

@@ -430,7 +430,9 @@ def reschedule_all(from_date: date, db: Session) -> dict:
         {
             "ref_id": s.ref_id,
             "slot_type": s.slot_type,
-            "original_date": _parse_dt(s.start_time).date(),
+            # Parse as naive local datetime (no UTC conversion) to preserve the
+            # intended calendar date regardless of server timezone offset.
+            "original_date": datetime.fromisoformat(s.start_time).date(),
         }
         for s in task_slots
     ]

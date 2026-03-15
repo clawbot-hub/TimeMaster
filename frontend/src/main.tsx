@@ -67,13 +67,13 @@ function ProjectEditPage() {
   )
 }
 
-// Wrapper: redirect to day view after task creation
+// Wrapper: redirect to week view after task creation
 function TaskFormPage() {
   const navigate = useNavigate()
   return (
     <div className="p-6">
       <TaskForm
-        onSuccess={(_, date) => navigate(`/schedule/day?date=${date}`)}
+        onSuccess={() => navigate('/schedule/week')}
         onCancel={() => navigate(-1)}
       />
     </div>

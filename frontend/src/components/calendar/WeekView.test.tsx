@@ -39,7 +39,7 @@ describe('WeekView', () => {
 
   it('calls onDayClick when a column is clicked', async () => {
     const onDayClick = vi.fn()
-    render(<WeekView weekStart="2026-03-09" onDayClick={onDayClick} />)
+    render(<WeekView weekStart="2026-03-09"  />)
     const columns = await screen.findAllByTestId('week-day-column')
     fireEvent.click(columns[0])
     // The first column date is 2026-03-09

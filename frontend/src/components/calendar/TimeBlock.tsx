@@ -1,6 +1,7 @@
 import React from 'react'
 import type { SlotWithMeta } from '../../types'
 import { isoToTimeStr } from '../../utils/dateUtils'
+import { setDragOffsetMin } from './dragState'
 
 // Must match TimeGrid/WeekView constants
 const GRID_SPAN_MIN = 1020  // 6am–11pm
@@ -31,6 +32,7 @@ export default function TimeBlock({ slot, topPct, heightPct, onClick, draggable 
     // This lets the drop target preserve the grab position when placing the slot.
     const rect = e.currentTarget.getBoundingClientRect()
     const dragOffsetMin = (e.clientY - rect.top) * (GRID_SPAN_MIN / GRID_HEIGHT)
+    setDragOffsetMin(dragOffsetMin)
     e.dataTransfer.setData('slotId', String(slot.slot_id))
     e.dataTransfer.setData('dragOffsetMin', String(dragOffsetMin))
     e.dataTransfer.effectAllowed = 'move'

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react'
 import type { SlotWithMeta } from '../../types'
 import { minutesFromMidnight } from '../../utils/dateUtils'
 import TimeBlock from './TimeBlock'
+import { currentDragOffsetMin } from './dragState'
 
 // Grid covers 06:00–23:00 (17 hours = 1020 minutes)
 const GRID_START_MIN = 6 * 60   // 360
@@ -45,9 +46,10 @@ export default function TimeGrid({ slots, onSlotClick, date, onSlotMove }: Props
     e.dataTransfer.dropEffect = 'move'
     // Show snapped drop-line indicator
     const rect = e.currentTarget.getBoundingClientRect()
-    const rawMin = ((e.clientY - rect.top) / GRID_HEIGHT) * GRID_SPAN_MIN + GRID_START_MIN
-    const snapped = Math.round(rawMin / 15) * 15
-    setDropLine(((snapped - GRID_START_MIN) / GRID_SPAN_MIN) * 100)
+    const cursorMin = ((e.clientY - rect.top) / GRID_HEIGHT) * GRID_SPAN_MIN + GRID_START_MIN
+    const slotTopMin = Math.round((cursorMin - currentDragOffsetMin) / 15) * 15
+    const clamped = Math.max(GRID_START_MIN, Math.min(GRID_END_MIN - 15, slotTopMin))
+    setDropLine(((clamped - GRID_START_MIN) / GRID_SPAN_MIN) * 100)
   }
 
   function handleDragLeave() {
